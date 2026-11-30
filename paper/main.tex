@@ -1,0 +1,501 @@
+%% ============================================================================
+%% Artículo: Detección de somnolencia en tiempo real (Visión por Computador)
+%% Plantilla: IEEEtran (conferencia, doble columna). Compilar con pdfLaTeX + BibTeX
+%% en Overleaf. Las cifras de resultados se generan automáticamente con
+%% src/train_eye_cnn.py y src/evaluate_videos.py en la carpeta generated/.
+%% ============================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\graphicspath{{figures/}}
+
+%% ---------------------- Datos del equipo (EDITAR) --------------------------
+\newcommand{\RepoURL}{\url{https://github.com/USUARIO/deteccion-somnolencia}}
+\newcommand{\OverleafURL}{\url{https://www.overleaf.com/read/ENLACE}}
+\newcommand{\DriveURL}{\url{https://drive.google.com/drive/folders/ENLACE}}
+%% ---------------------------------------------------------------------------
+
+%% \tabinput: inserta filas de tabla generadas (primitiva \@@input, evita
+%% el error "Misplaced \noalign" del \input de LaTeX dentro de tabular)
+\makeatletter
+\newcommand{\tabinput}[1]{\@@input #1 }
+\makeatother
+
+%% Resultados generados automáticamente
+\input{generated/macros_cnn.tex}
+\input{generated/macros_video.tex}
+\input{generated/macros_bench.tex}
+\input{generated/macros_figura.tex}
+
+\begin{document}
+
+\title{Detección de Somnolencia en Tiempo Real mediante Landmarks Faciales
+y una Red Neuronal Convolucional Ligera: Comparación entre Métodos
+Geométricos, Aprendizaje Profundo y Fusión}
+
+\author{
+\IEEEauthorblockN{Karl Luckert}
+\IEEEauthorblockA{\textit{Programa de Ingeniería de Sistemas} \\
+\textit{Corporación Universidad de la Costa (CUC)}\\
+Barranquilla, Colombia}
+\and
+\IEEEauthorblockN{Juan Carrascal}
+\IEEEauthorblockA{\textit{Programa de Ingeniería de Sistemas} \\
+\textit{Corporación Universidad de la Costa (CUC)}\\
+Barranquilla, Colombia}
+}
+
+\maketitle
+
+%% ============================================================================
+\begin{abstract}
+La somnolencia al volante es un factor determinante en los siniestros viales. Este trabajo
+presenta un sistema de visión por computador que detecta, en tiempo real y con una cámara
+web convencional, episodios de microsueño, fatiga acumulada (PERCLOS) y bostezos. El sistema
+extrae 478 landmarks faciales con MediaPipe Face Landmarker, a partir de los cuales calcula
+el \emph{Eye Aspect Ratio} (EAR) y el \emph{Mouth Aspect Ratio} (MAR), y clasifica el estado de
+cada ojo con una red neuronal convolucional (CNN) ligera de \CnnParams{} parámetros entrenada
+sobre el MRL Eye Dataset. Para estimar la generalización a personas nuevas, la partición del
+conjunto de datos se realizó por sujeto: en \NSubTest{} sujetos nunca vistos durante el
+entrenamiento, la CNN alcanzó una exactitud de \CnnAcc\,\%, un F1 de \CnnFone\,\% y un AUC de
+\CnnAuc{}, con un costo de \CnnLatency{}~ms por par de ojos en CPU. Se comparan cuatro reglas de
+decisión ---EAR con umbral fijo, EAR con umbral adaptativo calibrado por usuario, CNN y fusión
+EAR+CNN--- sobre los \NVideos{} videos de cámara web del dataset Eyeblink8 (\MinutosVideo{}~min,
+\NBlinks{} parpadeos anotados frame a frame). En ese conjunto, el mejor método de detección de
+parpadeos fue \MejorMetodoBlink{}, y se cuantificó cuántas falsas alarmas de microsueño produce
+cada método ante parpadeos normales. El sistema completo opera a \FpsSistema{}~cuadros por
+segundo en un computador portátil sin GPU, lo que demuestra que es viable desplegarlo en
+hardware de bajo costo.
+\end{abstract}
+
+\begin{IEEEkeywords}
+detección de somnolencia, visión por computador, landmarks faciales, eye aspect ratio,
+redes neuronales convolucionales, PERCLOS, tiempo real
+\end{IEEEkeywords}
+
+%% ============================================================================
+\section{Introducción}
+
+Según la Organización Mundial de la Salud, los siniestros viales causan cerca de 1,19 millones
+de muertes al año en el mundo~\cite{who2023}, y la fatiga del conductor es uno de los factores
+humanos que más contribuyen a ellos. Un conductor somnoliento sufre \emph{microsueños}
+---cierres oculares de uno o varios segundos--- durante los cuales el vehículo avanza sin control.
+A 80~km/h, un microsueño de 2~s equivale a recorrer más de 44~m a ciegas.
+
+Las técnicas de detección de somnolencia se agrupan en tres familias~\cite{ramzan2019survey}:
+(i) medidas fisiológicas (EEG, ECG), precisas pero invasivas; (ii) medidas basadas en el vehículo
+(ángulo del volante, cambios de carril), que dependen de la vía y del estilo de conducción; y
+(iii) medidas conductuales por visión por computador, que observan el rostro del conductor con
+una cámara y son no invasivas y de bajo costo. Este trabajo se ubica en la tercera familia.
+
+Dentro de la visión por computador coexisten dos enfoques. El \emph{geométrico} usa puntos
+faciales para calcular razones como el EAR~\cite{soukupova2016ear}; es interpretable y casi no
+tiene costo computacional, pero depende de un umbral que varía entre personas (forma del ojo,
+gafas, pose). El enfoque de \emph{aprendizaje profundo} clasifica directamente la apariencia del
+ojo con una CNN~\cite{lecun2015deep}; es más robusto a la variación entre individuos, pero
+requiere datos etiquetados y cómputo. Pocos trabajos de nivel académico comparan ambos enfoques
+bajo el mismo protocolo y con verdad de terreno a nivel de frame y de evento.
+
+Las contribuciones de este trabajo son:
+\begin{enumerate}
+\item Un sistema completo y de código abierto, en Python, que detecta microsueño, fatiga
+(PERCLOS) y bostezo en tiempo real con una cámara web y sin GPU.
+\item Una CNN ligera de estado ocular entrenada y evaluada con partición \emph{por sujeto} en el
+MRL Eye Dataset~\cite{fusek2018mrl}, con análisis por subgrupos (gafas, reflejos, iluminación).
+\item Un umbral EAR \emph{adaptativo}, calibrado automáticamente para cada usuario, y una regla
+de fusión probabilística EAR+CNN.
+\item Una comparación cuantitativa de los cuatro métodos sobre videos de cámara web con
+anotación independiente (Eyeblink8~\cite{fogelton2018completeness}), a nivel de frame, de
+detección de parpadeos y de falsas alarmas.
+\item Herramientas reutilizables para ampliar la evaluación: un protocolo de conducción simulada
+que genera la verdad de terreno automáticamente y un etiquetador de videos externos.
+\end{enumerate}
+
+%% ============================================================================
+\section{Fundamentación Teórica y Matemática}
+
+\subsection{Landmarks faciales}
+MediaPipe Face Landmarker~\cite{kartynnik2019facemesh,lugaresi2019mediapipe} estima una malla
+de 478 puntos 3D del rostro a partir de una imagen monocular. Funciona en dos etapas: un detector
+de rostros ligero y una red de regresión que predice la malla dentro del recorte. En modo video,
+la región de cada cuadro se obtiene de los landmarks del cuadro anterior, lo que evita ejecutar el
+detector en cada frame. Sea $\mathbf{p}_i=(x_i,y_i)$ la proyección en píxeles del landmark $i$.
+
+\subsection{Eye Aspect Ratio (EAR)}
+Siguiendo a Soukupová y Čech~\cite{soukupova2016ear}, se toman seis puntos por ojo: $p_1$ y $p_4$
+en las comisuras, $p_2,p_3$ en el párpado superior y $p_6,p_5$ en el inferior:
+\begin{equation}
+\mathrm{EAR}=\frac{\lVert p_2-p_6\rVert+\lVert p_3-p_5\rVert}{2\,\lVert p_1-p_4\rVert}.
+\label{eq:ear}
+\end{equation}
+El EAR es aproximadamente constante con el ojo abierto (0,25--0,35) y tiende a cero cuando se
+cierra. Al ser un cociente de distancias, es invariante a la escala (distancia a la cámara) y a
+la rotación en el plano de la imagen. Se usa el promedio de ambos ojos.
+
+\textbf{Umbral adaptativo.} El umbral fijo habitual ($\tau=0{,}21$) no tiene en cuenta que el
+EAR con el ojo abierto varía de una persona a otra. Se propone calibrarlo durante los primeros
+$T_c=5$~s, en los que el usuario mira al frente:
+\begin{equation}
+\tau_{a}=\alpha\cdot P_{75}\left(\{\mathrm{EAR}_t\}_{t\le T_c}\right),\qquad \alpha=0{,}75,
+\label{eq:adapt}
+\end{equation}
+donde $P_{75}$ es el percentil 75, que es robusto frente a los parpadeos ocurridos durante la
+calibración.
+
+\subsection{Mouth Aspect Ratio (MAR)}
+Con las comisuras internas $m_l,m_r$ y tres pares verticales de los labios internos
+$(u_k,d_k)$:
+\begin{equation}
+\mathrm{MAR}=\frac{\tfrac{1}{3}\sum_{k=1}^{3}\lVert u_k-d_k\rVert}{\lVert m_l-m_r\rVert}.
+\label{eq:mar}
+\end{equation}
+Se declara bostezo cuando $\mathrm{MAR}>0{,}45$ durante al menos 1,5~s, lo que lo distingue del
+habla, que produce aperturas breves.
+
+\subsection{Red neuronal convolucional}
+Una capa convolucional calcula $\mathbf{Y}=\sigma\left(\mathbf{W}*\mathbf{X}+\mathbf{b}\right)$,
+donde $*$ es la convolución 2D y $\sigma(z)=\max(0,z)$ es la función ReLU. La normalización por
+lotes~\cite{ioffe2015bn} estandariza las activaciones y estabiliza el entrenamiento, y el
+\emph{Global Average Pooling}~\cite{lin2014nin} sustituye las capas densas grandes, lo que
+reduce los parámetros y el sobreajuste. La salida $z$ es un logit, y $\hat{p}=\mathrm{sigmoid}(z)$
+es la probabilidad de ojo cerrado. La red se entrena minimizando la entropía cruzada binaria:
+\begin{equation}
+\mathcal{L}=-\frac{1}{N}\sum_{i=1}^{N}\left[y_i\log\hat{p}_i+(1-y_i)\log(1-\hat{p}_i)\right].
+\label{eq:bce}
+\end{equation}
+
+\subsection{PERCLOS}
+PERCLOS~\cite{dinges1998perclos} es la proporción de tiempo con los ojos cerrados dentro de una
+ventana $W$:
+\begin{equation}
+\mathrm{PERCLOS}(t)=\frac{1}{|\mathcal{F}_W(t)|}\sum_{k\in\mathcal{F}_W(t)}c_k,
+\label{eq:perclos}
+\end{equation}
+donde $c_k\in\{0,1\}$ es la decisión de ojo cerrado en el frame $k$ y $\mathcal{F}_W(t)$ son los
+frames de los últimos $W=30$~s. Se emite alerta de fatiga si PERCLOS supera el 30\,\%.
+
+\subsection{Fusión EAR+CNN}
+Para combinar ambas fuentes, el EAR se transforma en una pseudo-probabilidad mediante una
+sigmoide centrada en el umbral adaptativo y se promedia con la salida de la CNN:
+\begin{equation}
+s_t=\tfrac{1}{2}\,\mathrm{sigmoid}\!\left(\frac{\tau_a-\mathrm{EAR}_t}{0{,}08\,\tau_a}\right)
++\tfrac{1}{2}\,\hat{p}_t,\qquad c_t=[s_t>0{,}5].
+\label{eq:fusion}
+\end{equation}
+La decisión se suaviza con una mediana móvil de 3 frames, y se declara microsueño cuando
+$c_t=1$ de forma continua durante al menos 1,5~s.
+
+%% ============================================================================
+\section{Metodología e Implementación Algorítmica}
+
+\subsection{Arquitectura general}
+La Fig.~\ref{fig:pipeline} muestra el flujo de procesamiento. Cada frame de la cámara pasa por
+MediaPipe; de los landmarks se calculan EAR y MAR y se recortan ambos ojos, que se clasifican
+con la CNN. Un módulo temporal combina estas señales y genera las alarmas. Todo se implementó en
+Python con OpenCV~\cite{bradski2000opencv}, MediaPipe y PyTorch~\cite{paszke2019pytorch}.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+              minimum height=7mm, inner sep=2pt, fill=#1},
+  box/.default=white,
+  arr/.style={-{Stealth[length=1.6mm]}, thick}]
+\node[box=gray!15]   (cam)  at (0,0)     {Cámara\\(frame BGR)};
+\node[box=blue!10]   (mp)   at (2.3,0)   {MediaPipe\\478 landmarks};
+\node[box=green!12]  (ear)  at (4.7,1.0) {EAR\\Ec.~\eqref{eq:ear}};
+\node[box=orange!15] (mar)  at (4.7,0)   {MAR\\Ec.~\eqref{eq:mar}};
+\node[box=purple!12] (crop) at (4.7,-1.0) {Recorte de ojos\\48$\times$48 + CLAHE};
+\node[box=purple!20] (cnn)  at (6.9,-1.0) {CNN\\$\hat{p}$(cerrado)};
+\node[box=yellow!25, minimum height=26mm, text width=16mm] (tmp) at (9.0,0)
+     {Lógica temporal\\[1pt]umbral adapt.\\fusión\\PERCLOS};
+\node[box=red!15] (out) at (11.4,0) {Alarma:\\microsueño,\\fatiga,\\bostezo};
+\draw[arr] (cam) -- (mp);
+\draw[arr] (mp.east) -- ++(0.25,0) |- (ear.west);
+\draw[arr] (mp) -- (mar);
+\draw[arr] (mp.east) -- ++(0.25,0) |- (crop.west);
+\draw[arr] (crop) -- (cnn);
+\draw[arr] (ear.east) -- (ear.east -| tmp.west);
+\draw[arr] (mar.east) -- (mar.east -| tmp.west);
+\draw[arr] (cnn.east) -- (cnn.east -| tmp.west);
+\draw[arr] (tmp) -- (out);
+\end{tikzpicture}}
+\caption{Flujo de procesamiento del sistema propuesto.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Conjunto de datos para la CNN}
+Se usó el MRL Eye Dataset~\cite{fusek2018mrl}, con 84\,898 imágenes infrarrojas de ojos de 37
+personas, anotadas como abierto/cerrado y con metadatos de gafas, reflejos e iluminación. Las
+clases están balanceadas (41\,946 cerrados y 42\,952 abiertos). \textbf{La partición se hizo por
+sujeto} (70/15/15): \NSubTrain{} sujetos para entrenamiento (\NTrain{} imágenes), \NSubVal{} para
+validación (\NVal{}) y \NSubTest{} para prueba (\NTest{}). De este modo la métrica de prueba
+estima el desempeño con personas que el modelo nunca vio; una partición aleatoria por imagen
+mezclaría fotos casi idénticas de la misma persona en entrenamiento y prueba e inflaría el
+resultado.
+
+\subsection{Preprocesamiento}
+Cada ojo se recorta como un cuadrado centrado en los 16 puntos de su contorno, con lado igual a
+1,6 veces el ancho del ojo, se convierte a escala de grises, se redimensiona a 48$\times$48 con
+interpolación por área y se ecualiza con CLAHE~\cite{zuiderveld1994clahe} (límite 2,0, rejilla
+4$\times$4). CLAHE se aplica tanto a las imágenes infrarrojas del MRL como a las de la cámara
+web, lo que reduce la diferencia de dominio entre ambas fuentes. Por último, la intensidad se
+normaliza a $[-1,1]$.
+
+\textbf{Aumento de datos.} Durante el entrenamiento, cada lote recibe volteo horizontal,
+rotación de $\pm12^\circ$, escala de 0,9 a 1,1, traslación de $\pm8\,\%$, variaciones de
+contraste (0,7 a 1,3) y de brillo ($\pm0{,}2$), y ruido gaussiano ($\sigma=0{,}03$). Estas
+transformaciones simulan las condiciones de una cámara web.
+
+\subsection{Arquitectura y entrenamiento de la CNN}
+La Tabla~\ref{tab:arq} describe la red, inspirada en los bloques apilados de VGG~\cite{simonyan2015vgg}.
+Se entrenó durante \CnnEpochs{} épocas con Adam~\cite{kingma2015adam} (tasa de aprendizaje
+$10^{-3}$, decaimiento de pesos $10^{-4}$, programación coseno), lotes de 128 y
+\emph{dropout}~\cite{srivastava2014dropout} de 0,3, y se conservó el modelo con menor pérdida
+de validación. Para reducir el costo en CPU, en cada época se muestrea al azar un subconjunto
+distinto de \CnnPerEpoch{} imágenes de entrenamiento; a lo largo de las épocas, la red recorre
+casi todo el conjunto. El entrenamiento tomó \CnnTrainMin{}~min en una CPU de 12 hilos, sin GPU.
+
+\begin{table}[t]
+\centering
+\caption{Arquitectura de la CNN de estado ocular}
+\label{tab:arq}
+\footnotesize
+\begin{tabular}{lcc}
+\toprule
+Capa & Salida & Parámetros \\
+\midrule
+Entrada (gris, CLAHE) & $1\times48\times48$ & -- \\
+2$\times$[Conv 3$\times$3, BN, ReLU] + MaxPool & $32\times24\times24$ & 9\,632 \\
+2$\times$[Conv 3$\times$3, BN, ReLU] + MaxPool & $64\times12\times12$ & 55\,552 \\
+2$\times$[Conv 3$\times$3, BN, ReLU] + MaxPool & $128\times6\times6$ & 221\,696 \\
+Global Average Pooling + Dropout(0,3) & 128 & -- \\
+Lineal + sigmoide & 1 & 129 \\
+\midrule
+\textbf{Total} & & \textbf{\CnnParams} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Conjunto de evaluación en video: Eyeblink8}
+Para evaluar el sistema completo con datos que no intervinieron en el entrenamiento se usó
+Eyeblink8~\cite{fogelton2018completeness}: 8 videos de 4 personas (una de ellas con gafas)
+grabadas con una cámara web en un entorno doméstico, a 640$\times$480 y 30~FPS, con 408
+parpadeos anotados frame a frame (licencia GPL-3). Para cada frame, la anotación indica si el
+parpadeo está en curso, si cada ojo está \emph{totalmente cerrado} (90--100\,\%), si el rostro
+no es frontal y si el ojo no es visible. La anotación se convirtió así:
+\emph{cerrado} cuando algún ojo visible está totalmente cerrado; \emph{abierto} fuera de los
+parpadeos; e \emph{ignorado} en los frames de transición (párpado a medio camino), con rostro no
+frontal o sin anotar. Se usaron las marcas de tiempo reales de cada frame. Como estos videos
+no contienen microsueños, cualquier alarma de microsueño que se dispare en ellos es una
+\textbf{falsa alarma}, lo que permite medir directamente la robustez del sistema ante los
+parpadeos normales.
+
+\subsection{Herramientas para ampliar la evaluación}
+El repositorio incluye dos herramientas adicionales. La primera es un protocolo de conducción
+simulada de 121~s (\texttt{simulate\_session.py}): la persona se sienta frente a la cámara
+como si condujera y el programa le indica en pantalla cuándo cerrar los ojos (durante 1, 2, 3, 4
+y 5~s), bostezar, parpadear rápido o mirar el espejo lateral. Como el protocolo define los
+instantes de cada acción, la verdad de terreno de los microsueños y bostezos se genera
+automáticamente. La segunda es un etiquetador de videos externos (\texttt{label\_video.py}).
+Ambas producen el mismo formato que usa el evaluador, de modo que nuevas grabaciones se
+incorporan sin modificar el código.
+
+\subsection{Métricas de evaluación}
+\textbf{Nivel de frame:} exactitud, precisión, exhaustividad (\emph{recall}) y F1 de la clase
+``cerrado'', calculadas sobre la decisión por frame \emph{sin suavizar} de cada método. Se
+excluyen los frames sin rostro y los ignorados.
+\textbf{Detección de parpadeos:} cada tramo continuo de frames clasificados como cerrados es una
+detección. Un parpadeo real se considera detectado si alguna detección se solapa con él, y una
+detección es correcta si se solapa con algún parpadeo real. Con esto se calculan la precisión, la
+exhaustividad y el F1 por evento, el mismo criterio de solapamiento de la literatura sobre
+Eyeblink8~\cite{fogelton2018completeness}.
+\textbf{Falsas alarmas:} número de alarmas de microsueño (ojos cerrados $\geq$1,5~s tras el
+suavizado) por minuto de video.
+\textbf{Rendimiento:} milisegundos por frame de cada etapa y cuadros por segundo (FPS).
+
+%% ============================================================================
+\section{Resultados Experimentales}
+
+\subsection{Clasificador de estado ocular (MRL, sujetos no vistos)}
+La Tabla~\ref{tab:cnn} resume el desempeño de la CNN en los \NTest{} ojos de prueba, y la
+Fig.~\ref{fig:cnn} muestra las curvas de aprendizaje, la matriz de confusión y la curva ROC.
+
+\begin{table}[t]
+\centering
+\caption{Desempeño de la CNN en el conjunto de prueba (sujetos no vistos)}
+\label{tab:cnn}
+\footnotesize
+\begin{tabular}{lc}
+\toprule
+Métrica & Valor \\
+\midrule
+Exactitud & \CnnAcc\,\% \\
+Precisión (cerrado) & \CnnPrec\,\% \\
+Exhaustividad (cerrado) & \CnnRec\,\% \\
+F1 (cerrado) & \CnnFone\,\% \\
+AUC-ROC & \CnnAuc \\
+Inferencia por par de ojos (CPU) & \CnnLatency~ms \\
+\midrule
+VN / FP / FN / VP & \CmTN{} / \CmFP{} / \CmFN{} / \CmTP{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{cnn_curvas.pdf}\\[1mm]
+\includegraphics[width=0.49\columnwidth]{cnn_confusion.pdf}\hfill
+\includegraphics[width=0.49\columnwidth]{cnn_roc.pdf}
+\caption{Arriba: pérdida y exactitud por época. Abajo: matriz de confusión y curva ROC en los
+sujetos de prueba.}
+\label{fig:cnn}
+\end{figure}
+
+\input{secciones/analisis_cnn.tex}
+
+\begin{table}[t]
+\centering
+\caption{Exactitud de la CNN por subgrupo (conjunto de prueba)}
+\label{tab:sub}
+\footnotesize
+\begin{tabular}{llrc}
+\toprule
+Factor & Condición & $n$ & Exactitud (\%) \\
+\midrule
+\tabinput{generated/tabla_subgrupos.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{cnn_ejemplos.pdf}
+\caption{Ejemplos de prueba (A: abierto, C: cerrado; real$\to$predicho). Arriba: aciertos.
+Abajo: errores.}
+\label{fig:ejemplos}
+\end{figure}
+
+\subsection{Evaluación del sistema completo en video (Eyeblink8)}
+Se evaluaron \NVideos{} videos con un total de \MinutosVideo{}~min y \NBlinks{} parpadeos. Tras
+excluir los frames ignorados y sin rostro quedaron \NFramesValid{} frames válidos, de los cuales
+\NFramesClosed{} corresponden a ojos totalmente cerrados. La Tabla~\ref{tab:metodos} compara
+los cuatro métodos y la Tabla~\ref{tab:videos} desglosa el F1 de detección de parpadeos por video.
+
+\begin{table*}[t]
+\centering
+\caption{Comparación de métodos en Eyeblink8: clasificación por frame (clase ``cerrado''),
+detección de parpadeos por evento y falsas alarmas (FA) de microsueño por minuto. En negrita, el
+mejor valor de cada criterio.}
+\label{tab:metodos}
+\footnotesize
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{4}{c}{Nivel de frame (\%)} & \multicolumn{3}{c}{Parpadeos (\%)} & Alarmas \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-8}\cmidrule(lr){9-9}
+Método & Exactitud & Precisión & Exhaust. & F1 & Precisión & Exhaust. & F1 & FA/min \\
+\midrule
+\tabinput{generated/tabla_metodos.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Detalle por video de Eyeblink8: duración, porcentaje de frames con rostro detectado,
+número de parpadeos y F1 de detección de parpadeos (\%) de cada método.}
+\label{tab:videos}
+\footnotesize
+\begin{tabular}{llrrrcccc}
+\toprule
+Video & Fuente & Dur. (min) & Rostro (\%) & Parpadeos & EAR fijo & EAR adapt. & CNN & Fusión \\
+\midrule
+\tabinput{generated/tabla_videos.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{confusion_metodos.pdf}
+\caption{Matrices de confusión normalizadas por frame de los cuatro métodos.}
+\label{fig:confmet}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{senales_video.pdf}
+\caption{Señales en un fragmento de 20~s del video \VideoFigura{} de Eyeblink8. Franjas rojas
+intensas: ojos totalmente cerrados (verdad de terreno); rojas claras: duración completa del
+parpadeo; grises: frames ignorados. Las líneas discontinuas son los umbrales de decisión.}
+\label{fig:senales}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{roc_video.pdf}
+\caption{Curvas ROC por frame del EAR y de la CNN en los videos de evaluación.}
+\label{fig:rocvideo}
+\end{figure}
+
+\input{secciones/analisis_video.tex}
+
+\subsection{Tiempo de inferencia}
+La Tabla~\ref{tab:tiempos} desglosa el costo por frame, medido con \texttt{benchmark.py} a
+\BenchRes{}~píxeles en una CPU de 12 hilos y sin GPU (media de 400 frames tras 30 de
+calentamiento). MediaPipe es la etapa dominante, mientras que la CNN y la lógica temporal aportan
+una fracción menor. Dentro del sistema, la CNN tarda más que medida de forma aislada
+(\CnnLatency~ms, Tabla~\ref{tab:cnn}), porque incluye la conversión de los recortes a tensores
+y compite por los hilos de la CPU con MediaPipe. El sistema completo procesa $\approx$\FpsSistema{}~FPS, una tasa más que
+suficiente para el problema: un microsueño de 1,5~s abarca más de 20 frames incluso a 15~FPS.
+
+\begin{table}[t]
+\centering
+\caption{Tiempo de cómputo por frame (CPU)}
+\label{tab:tiempos}
+\footnotesize
+\begin{tabular}{lc}
+\toprule
+Etapa & Tiempo medio (ms) \\
+\midrule
+MediaPipe (landmarks) + EAR/MAR + recorte & \MsLandmarks \\
+CNN (par de ojos) & \MsCnn \\
+Lógica temporal & \MsDetector \\
+\midrule
+\textbf{Total} (percentil 95) & \textbf{\MsTotal} (\MsTotalPn) \\
+\textbf{Cuadros por segundo} & \textbf{\FpsSistema} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================================
+\section{Conclusiones}
+\input{secciones/conclusiones.tex}
+
+%% ============================================================================
+\section*{Recursos del Proyecto}
+\begin{itemize}
+\item Repositorio (código, \texttt{requirements.txt} e instrucciones):\\ \RepoURL
+\item Carpeta compartida (videos de evaluación, modelo entrenado y resultados):\\ \DriveURL
+\item Proyecto en Overleaf (fuente \LaTeX{}):\\ \OverleafURL
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}

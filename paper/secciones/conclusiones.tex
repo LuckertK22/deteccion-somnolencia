@@ -1,0 +1,42 @@
+%% Conclusiones y trabajo futuro
+
+Se implementó y evaluó un sistema de detección de somnolencia en tiempo real que funciona con una
+cámara web convencional y sin GPU, a $\approx$\FpsSistema{}~FPS. El sistema combina descriptores
+geométricos interpretables (EAR, MAR, PERCLOS) con una CNN ligera de \CnnParams{} parámetros.
+
+\begin{itemize}
+\item La CNN de estado ocular, entrenada con el MRL Eye Dataset y evaluada con una partición
+\emph{por sujeto}, alcanzó un \CnnAcc\,\% de exactitud, un F1 de \CnnFone\,\% y un AUC de
+\CnnAuc{} con personas no vistas. Las gafas, y en especial los reflejos especulares sobre los
+lentes, son su principal fuente de error (73,7\,\% con reflejos altos).
+\item En los videos de cámara web de Eyeblink8, que el modelo no vio durante el entrenamiento,
+tanto el EAR como la CNN separan casi perfectamente los ojos abiertos de los cerrados (AUC de
+\AucEarVideo{} y \AucCnnVideo{}). Las diferencias prácticas entre los métodos dependen sobre
+todo de cómo se fija el umbral de decisión.
+\item El umbral EAR \emph{adaptativo}, calibrado en 5~s, mejora al umbral fijo de la literatura
+en el agregado: el F1 por frame pasa de \EarFixedFone\,\% a \EarAdaptFone\,\%, el F1 de
+parpadeos de \EarFixedBlinkF\,\% a \EarAdaptBlinkF\,\% y las falsas alarmas bajan de
+\EarFixedFA{} a \EarAdaptFA{} por minuto, con una exhaustividad prácticamente igual. La mayor
+ganancia se da con la persona con gafas (+13 puntos de F1 de parpadeos), aunque en dos videos
+empeora ligeramente, lo que muestra que 5~s de calibración no siempre bastan.
+\item La \emph{fusión} EAR+CNN fue el mejor método para detectar parpadeos (F1 de
+\FusionBlinkF\,\%) y el más estable entre videos. Además detectó los dos microsueños reales del
+conjunto con \FusionFA{} falsas alarmas por minuto, un 66\,\% menos que el EAR fijo. La CNN sola
+produjo menos falsas alarmas (\CnnVidFA/min), pero perdió un microsueño. En una aplicación de
+seguridad se prefiere el comportamiento de la fusión.
+\item Las falsas alarmas restantes se deben a situaciones en las que el ojo se ve realmente
+casi cerrado: la risa, la mirada hacia abajo y la oclusión al beber.
+\item El costo computacional está dominado por la extracción de landmarks (\MsLandmarks~ms por
+frame); la CNN añade \MsCnn~ms y la lógica temporal es despreciable. Esto hace viable desplegar
+el sistema en hardware embebido de bajo costo.
+\end{itemize}
+
+\textbf{Trabajo futuro.} (i) Incorporar la pose de la cabeza y la expresión facial (por
+ejemplo, los \emph{blendshapes} de sonrisa que ya calcula MediaPipe) para descartar las falsas
+alarmas por risa y mirada hacia abajo; (ii) ajustar la CNN con recortes de cámara web
+etiquetados para reducir la diferencia de dominio entre infrarrojo y RGB; (iii) aumentar los
+datos con reflejos sintéticos sobre lentes; (iv) usar iluminación infrarroja para la
+conducción nocturna; y (v) evaluar los microsueños y bostezos con conductores reales en datasets
+como NITYMED~\cite{petrellis2022nitymed}, YawDD~\cite{abtahi2014yawdd},
+UTA-RLDD~\cite{ghoddoosian2019rldd} o NTHU-DDD~\cite{weng2016nthu}, o con el protocolo de
+conducción simulada incluido en el repositorio.

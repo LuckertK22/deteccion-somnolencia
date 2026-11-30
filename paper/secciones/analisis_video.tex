@@ -1,0 +1,50 @@
+%% Análisis de la evaluación en Eyeblink8 (valores de paper/generated/macros_video.tex,
+%% generados por src/evaluate_videos.py)
+
+\textbf{Nivel de frame.} Las dos señales separan casi perfectamente los ojos abiertos de los
+cerrados: con un umbral libre, el AUC por frame es de \AucEarVideo{} para el EAR y de
+\AucCnnVideo{} para la CNN (Fig.~\ref{fig:rocvideo}). Las diferencias de la
+Tabla~\ref{tab:metodos} se deben, por tanto, al \emph{punto de operación} de cada método. La
+clase ``cerrado'' es muy minoritaria (\NFramesClosed{} de \NFramesValid{} frames, el 2,6\,\%),
+porque solo incluye los frames con el ojo cerrado al 90--100\,\%. En esas condiciones, cualquier
+frame con el ojo entrecerrado fuera de un parpadeo cuenta como falso positivo, y la precisión
+cae con facilidad. El EAR con umbral fijo detecta casi todos los cierres (exhaustividad de
+\EarFixedRec\,\%), pero con una precisión de solo \EarFixedPrec\,\% (F1 de \EarFixedFone\,\%).
+El umbral adaptativo (en promedio \UmbralAdaptMedio{}) sube el F1 a \EarAdaptFone\,\%. La CNN
+obtiene el mejor F1 por frame (\CnnVidFone\,\%), con una precisión de \CnnVidPrec\,\%, aunque
+su exhaustividad baja a \CnnVidRec\,\%. La fusión conserva la exhaustividad del EAR
+(\FusionRec\,\%) y más que duplica su precisión (\FusionPrec\,\%), lo que da un F1 de
+\FusionFone\,\%.
+
+\textbf{Detección de parpadeos.} A nivel de evento, el mejor método fue la fusión, con un F1 de
+\FusionBlinkF\,\% (precisión \FusionBlinkP\,\%, exhaustividad \FusionBlinkR\,\%), seguida de la
+CNN (\CnnVidBlinkF\,\%), el EAR adaptativo (\EarAdaptBlinkF\,\%) y el EAR fijo
+(\EarFixedBlinkF\,\%). Este resultado es del mismo orden que el F1 de 91,3\,\% reportado por
+los autores del dataset con un método específico para parpadeos~\cite{fogelton2018completeness},
+aunque los criterios de emparejamiento no son idénticos. El desglose por video
+(Tabla~\ref{tab:videos}) muestra que los métodos se \emph{complementan}. En el video con gafas
+(eb8\_11), el EAR fijo cae a 75,5\,\%, el umbral adaptativo lo lleva a 88,9\,\% y la fusión a
+92,2\,\%. En eb8\_3 ocurre lo contrario: la CNN baja a 70,1\,\% (no detecta 24 de los 65
+parpadeos), mientras que el EAR alcanza 94,6\,\% y la fusión 91,1\,\%. La fusión es el método
+más estable: nunca es el peor en ningún video.
+
+\textbf{Alarmas de microsueño.} El dataset contiene \NMicro{} cierres reales de más de 1,5~s
+(video eb8\_2, de 1,61 y 1,55~s). El EAR (fijo y adaptativo) y la fusión detectaron ambos, y la
+CNN solo uno. La latencia media fue de \FusionLatency~s desde el inicio del cierre, que coincide
+con los 1,5~s de espera exigidos por diseño. En los \MinutosVideo{}~min de video, el EAR fijo
+generó \EarFixedNFA{} falsas alarmas (\EarFixedFA{} por minuto), el EAR adaptativo
+\EarAdaptNFA{} (\EarAdaptFA/min), la fusión \FusionNFA{} (\FusionFA/min) y la CNN
+\CnnVidNFA{} (\CnnVidFA/min). Hay, por tanto, un compromiso: la CNN es la más conservadora
+pero perdió un microsueño real, mientras que la fusión detectó todos con una tasa de falsas
+alarmas un 66\,\% menor que la del EAR fijo.
+
+\textbf{Análisis de errores.} La inspección de los frames en los que \emph{todos} los métodos
+dispararon una falsa alarma reveló tres causas. (i) La \emph{risa o sonrisa amplia}, que
+entrecierra los ojos durante varios segundos (eb8\_8 y eb8\_1). (ii) La \emph{oclusión del
+rostro} al beber de una lata con la cabeza inclinada hacia atrás (eb8\_1). (iii) La \emph{mirada
+hacia abajo}, en la que el párpado superior cubre casi todo el ojo (eb8\_11, con gafas). En los
+tres casos el ojo se ve casi cerrado incluso para un observador humano, así que distinguirlos
+exige señales adicionales, como la pose de la cabeza o el contexto de la boca. En pruebas
+cualitativas con videos públicos de stock se identificaron además dos situaciones que degradan
+los landmarks y, con ellos, a todos los métodos: el rostro de perfil y el rostro acostado o muy
+rotado.

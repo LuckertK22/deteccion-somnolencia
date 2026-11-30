@@ -1,0 +1,14 @@
+{
+  "frames": 400,
+  "resolution": "960x540",
+  "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+  "torch_threads": 10,
+  "ms_landmarks": 24.19021099991369,
+  "ms_landmarks_p95": 31.554114997561552,
+  "ms_cnn": 10.311380500206724,
+  "ms_cnn_p95": 19.293145000847286,
+  "ms_detector": 0.32906200030993205,
+  "ms_total": 34.830653500430344,
+  "ms_total_p95": 49.08891000959553,
+  "fps": 28.710342744147614
+}

@@ -1,0 +1,12 @@
+# Python 3.12 (probado en Windows 11). Instalación:
+#   python -m venv .venv
+#   .venv\Scripts\activate          (Linux/macOS: source .venv/bin/activate)
+#   pip install -r requirements.txt
+# La línea siguiente descarga PyTorch solo-CPU (más liviano); no se requiere GPU.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+mediapipe==1.2.3
+opencv-python==5.1.0.95
+numpy==2.5.4
+matplotlib==3.11.2
+scikit-learn==1.9.1

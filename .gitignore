@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+# Datos pesados: se descargan con src/download_data.py
+data/downloads/
+data/mrl/
+data/mrl_48.npz
+data/eyeblink8_raw/
+# Videos de Eyeblink8 (~314 MB; eb8_1.avi supera el límite de 100 MB de GitHub).
+# Se regeneran con: python src/prepare_eyeblink8.py  (las etiquetas sí se versionan)
+data/videos/eyeblink8/*.avi
+# Señales por frame (caché; se regeneran con src/process_video.py)
+data/per_frame/
+# Registros temporales del procesamiento
+results/proc_*.log
+# Paquete para subir a Overleaf (se genera desde paper/)
+Overleaf_*.zip
+# Artefactos de LaTeX
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+# Punto de control intermedio del entrenamiento (se regenera)
+models/checkpoint.pt

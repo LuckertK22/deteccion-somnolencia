@@ -1,0 +1,24 @@
+Sujetos  train=25  val=6  test=6
+Imágenes train=66449  val=11259  test=7190
+Parámetros de la CNN: 287,009
+Época  1/8  loss=0.3004  acc=0.8709  val_loss=0.1277  val_acc=0.9561  (94s)
+Época  2/8  loss=0.0988  acc=0.9669  val_loss=0.1912  val_acc=0.9250  (175s)
+Época  3/8  loss=0.0674  acc=0.9772  val_loss=0.5387  val_acc=0.8187  (130s)
+Época  4/8  loss=0.0554  acc=0.9811  val_loss=0.0956  val_acc=0.9639  (92s)
+Época  5/8  loss=0.0532  acc=0.9819  val_loss=0.1278  val_acc=0.9580  (95s)
+Época  6/8  loss=0.0446  acc=0.9858  val_loss=0.0894  val_acc=0.9670  (95s)
+Época  7/8  loss=0.0438  acc=0.9857  val_loss=0.0926  val_acc=0.9656  (126s)
+Época  8/8  loss=0.0366  acc=0.9874  val_loss=0.0876  val_acc=0.9679  (107s)
+
+=== Test (sujetos no vistos) ===
+        accuracy: 0.9469
+       precision: 0.9447
+          recall: 0.9739
+              f1: 0.9591
+             auc: 0.9863
+ latency_ms_pair: 5.5671
+Matriz de confusión [real x pred] (0=abierto, 1=cerrado):
+ [[2329  262]
+ [ 120 4479]]
+Modelo guardado en C:\Users\kluckert\Desktop\FinalCompGr\models\eye_cnn.pt
+Tablas de la CNN generadas en C:\Users\kluckert\Desktop\FinalCompGr\paper\generated

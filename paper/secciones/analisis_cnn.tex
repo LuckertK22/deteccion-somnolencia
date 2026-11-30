@@ -1,0 +1,28 @@
+%% Análisis de los resultados de la CNN (valores de results/cnn_metrics.json)
+
+\textbf{Desempeño global.} Sobre sujetos nunca vistos, la CNN alcanzó una exactitud de
+\CnnAcc\,\% y un AUC de \CnnAuc. El conjunto de prueba está desbalanceado (64\,\% de ojos
+cerrados), por lo que también conviene revisar la exactitud balanceada, que es del 93,6\,\%:
+especificidad de 89,9\,\% y exhaustividad de \CnnRec\,\%. Los errores son asimétricos: la red
+casi no deja pasar ojos cerrados (\CmFN{} falsos negativos), pero confunde con más frecuencia
+ojos abiertos con cerrados (\CmFP{} falsos positivos). En esta aplicación esa asimetría es
+deseable, porque un cierre no detectado es más grave que una falsa alarma. Además, los falsos
+positivos aislados se filtran con la mediana móvil y con el requisito de 1,5~s continuos antes
+de disparar la alarma.
+
+\textbf{Generalización entre sujetos.} La exactitud de validación del mejor modelo (96,8\,\%)
+supera en unos dos puntos a la de prueba. Como ambas particiones contienen personas distintas,
+la diferencia refleja la variabilidad entre individuos, que una partición aleatoria por imagen
+habría ocultado. Las curvas de aprendizaje (Fig.~\ref{fig:cnn}) muestran un pico de pérdida
+de validación en la época 3, probablemente asociado a la alta tasa de aprendizaje inicial y a
+que las estadísticas de BatchNorm aún no estaban estables. El modelo se estabilizó a partir de la época 4 y se seleccionó el de menor
+pérdida de validación.
+
+\textbf{Análisis por subgrupos.} La Tabla~\ref{tab:sub} muestra que el principal factor de
+error son las \emph{gafas}: la exactitud cae de 98,2\,\% sin gafas a 90,6\,\% con gafas. Dentro
+de este grupo, los \emph{reflejos altos} sobre los lentes son el caso más difícil (73,7\,\%).
+La Fig.~\ref{fig:ejemplos} lo confirma: casi todos los errores corresponden a ojos detrás de
+lentes con un reflejo especular que tapa la pupila o el párpado, o a ojos entrecerrados cuya
+etiqueta es ambigua incluso para un observador humano. La iluminación tiene un efecto menor
+(94,4\,\% con iluminación mala frente a 97,6\,\% con buena), lo que sugiere que la
+ecualización CLAHE compensa en buena medida las diferencias de contraste.
