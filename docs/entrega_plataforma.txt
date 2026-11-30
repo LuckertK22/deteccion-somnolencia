@@ -6,12 +6,12 @@ GrupoX_Articulo_VC.pdf   (reemplazar X por el número del grupo)
     1. Karl Luckert — Código [__________]
     2. Juan Carrascal — Código [__________]
 - Título del proyecto: Detección de Somnolencia en Tiempo Real mediante Landmarks Faciales y una Red Neuronal Convolucional Ligera: Comparación entre Métodos Geométricos, Aprendizaje Profundo y Fusión
-- Link de Overleaf: [pegar enlace de "Share > Turn on link sharing" (solo lectura)]
+- Link de Overleaf: https://www.overleaf.com/project/6b0cf59bb41093f0d0d98d10/share#44fa208182307618b841c3c54caf16b82893f6b05f619173
 - Link del repositorio / código fuente: https://github.com/LuckertK22/deteccion-somnolencia
 
 === ANTES DE ENVIAR (checklist) ===
 [ ] Completar los códigos estudiantiles arriba.
 [ ] Abrir el enlace de Overleaf en una ventana de incógnito: debe abrir SIN pedir permisos.
 [x] Repositorio público verificado (abre sin iniciar sesión).
-[ ] El PDF tiene el enlace real de Overleaf (no queda "ENLACE").
+[x] El artículo tiene el enlace real de Overleaf.
 [x] El repositorio incluye src/, requirements.txt, README.md, models/eye_cnn.pt y las etiquetas de evaluación.
