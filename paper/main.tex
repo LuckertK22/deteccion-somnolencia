@@ -22,6 +22,7 @@
 \usepackage{url}
 
 \graphicspath{{figures/}}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
 
 %% ---------------------- Datos del equipo (EDITAR) --------------------------
 \newcommand{\RepoURL}{\url{https://github.com/LuckertK22/deteccion-somnolencia}}
@@ -75,9 +76,10 @@ entrenamiento, la CNN alcanzó una exactitud de \CnnAcc\,\%, un F1 de \CnnFone\,
 \CnnAuc{}, con un costo de \CnnLatency{}~ms por par de ojos en CPU. Se comparan cuatro reglas de
 decisión ---EAR con umbral fijo, EAR con umbral adaptativo calibrado por usuario, CNN y fusión
 EAR+CNN--- sobre los \NVideos{} videos de cámara web del dataset Eyeblink8 (\MinutosVideo{}~min,
-\NBlinks{} parpadeos anotados frame a frame). En ese conjunto, el mejor método de detección de
-parpadeos fue \MejorMetodoBlink{}, y se cuantificó cuántas falsas alarmas de microsueño produce
-cada método ante parpadeos normales. El sistema completo opera a \FpsSistema{}~cuadros por
+\NBlinks{} parpadeos anotados frame a frame). La fusión EAR+CNN obtuvo el mejor F1 de detección
+de parpadeos (\FusionBlinkF\,\%), detectó los dos cierres prolongados reales del conjunto y
+redujo las falsas alarmas de microsueño de \EarFixedFA{} a \FusionFA{} por minuto frente al EAR
+con umbral fijo. El sistema completo opera a \FpsSistema{}~cuadros por
 segundo en un computador portátil sin GPU, lo que demuestra que es viable desplegarlo en
 hardware de bajo costo.
 \end{abstract}
