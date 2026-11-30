@@ -120,8 +120,8 @@ python src/benchmark.py --video data/videos/eyeblink8/eb8_2.avi
 
 1. En Overleaf: *New Project → Upload Project* y suba la carpeta `paper/` comprimida en .zip.
 2. Compilador: **pdfLaTeX** (Menu → Compiler). El archivo principal es `main.tex`.
-3. Edite al inicio de `main.tex` los enlaces (`\RepoURL`, `\DriveURL`, `\OverleafURL`).
-4. *Share → Turn on link sharing* y copie el enlace de solo lectura.
+3. *Share → Turn on link sharing* y copie el enlace de solo lectura (`https://www.overleaf.com/read/...`).
+4. Pegue ese enlace en `\OverleafURL`, al inicio de `main.tex` (el de GitHub ya está puesto), y recompile.
 5. Descargue el PDF y nómbrelo `GrupoX_Articulo_VC.pdf`.
 
 ## Créditos de datos y modelos
